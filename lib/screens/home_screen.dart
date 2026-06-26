@@ -576,7 +576,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   IconData _categoryIcon(String category) {
     switch (category) {
       case 'Lipid Profile': return Icons.water_drop_rounded;
-      case 'Diabetes': return Icons.blood_type_rounded;
+      case 'Diabetes': return Icons.show_chart_rounded;
       case 'Liver': return Icons.monitor_heart_rounded;
       case 'Inflammation': return Icons.local_fire_department_rounded;
       case 'Vitamins': return Icons.wb_sunny_rounded;
