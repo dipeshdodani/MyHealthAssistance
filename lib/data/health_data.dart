@@ -1,3 +1,6 @@
+import '../models/user_report.dart';
+import '../services/storage_service.dart';
+
 class HealthMetric {
   final String name;
   final String value;
@@ -23,16 +26,84 @@ class HealthMetric {
 enum MetricStatus { good, concern, borderline }
 
 class HealthData {
-  static const String patientName = 'Dipesh Dodani';
-  static const int age = 40;
-  static const String gender = 'Male';
-  static const double weight = 82;
-  static const double height = 162.56; // 5'4" in cm
-  static const double bmi = 30.12;
-  static const int healthScore = 74;
-  static const String lastTestDate = '26 Jun 2026';
+  static UserReport? _report;
 
-  static const List<HealthMetric> metrics = [
+  static Future<void> initialize() async {
+    _report = await StorageService.loadUserReport();
+  }
+
+  static void setReport(UserReport report) => _report = report;
+  static void clearReport() => _report = null;
+  static bool get hasUploadedReport => _report != null;
+
+  // ── Patient profile ───────────────────────────────────────────
+  static String get patientName => _report?.patient.name ?? 'Dipesh Dodani';
+  static int get age => _report?.patient.age ?? 40;
+  static String get gender => _report?.patient.gender ?? 'Male';
+  static double get weight => _report?.patient.weight ?? 82;
+  static double get height => _report?.patient.height ?? 162.56;
+  static double get bmi => _report?.patient.bmi ?? 30.12;
+  static int get healthScore => _report?.patient.healthScore ?? 74;
+  static String get lastTestDate => _report?.patient.testDate ?? '26 Jun 2026';
+  static String get patientInitials => _report?.patient.initials ?? 'DD';
+  static String get dietType => _report?.patient.dietType ?? 'vegetarian';
+
+  // ── Metrics ───────────────────────────────────────────────────
+  static List<HealthMetric> get metrics =>
+      _report != null
+          ? _report!.metrics.map((m) => HealthMetric(
+                name: m.name,
+                value: m.value,
+                unit: m.unit,
+                normalRange: m.normalRange,
+                status: m.status == 'good'
+                    ? MetricStatus.good
+                    : m.status == 'borderline'
+                        ? MetricStatus.borderline
+                        : MetricStatus.concern,
+                category: m.category,
+                prevValue: m.prevValue,
+                isHigher: m.isHigher,
+              )).toList()
+          : _defaultMetrics;
+
+  static List<HealthMetric> get concerns =>
+      metrics.where((m) => m.status == MetricStatus.concern).toList();
+
+  static List<HealthMetric> get goodOnes =>
+      metrics.where((m) => m.status == MetricStatus.good).toList();
+
+  static List<HealthMetric> get borderlines =>
+      metrics.where((m) => m.status == MetricStatus.borderline).toList();
+
+  // ── Actionable items ──────────────────────────────────────────
+  static List<Map<String, String>> get stopItems =>
+      _report?.stopItems ?? _defaultStopItems;
+
+  static List<Map<String, String>> get startItems =>
+      _report?.startItems ?? _defaultStartItems;
+
+  static List<Map<String, String>> get retests =>
+      _report?.retests ?? _defaultRetests;
+
+  // ── AI system prompt ──────────────────────────────────────────
+  static String get fullSystemPrompt =>
+      _report?.systemPrompt ?? _defaultSystemPrompt;
+
+  static List<DynamicMealDay>? get uploadedMealDays => _report?.mealDays;
+
+  static DateTime get mealPlanStartDate {
+    if (_report != null) {
+      return DateTime.tryParse(_report!.mealPlanStart) ?? DateTime(2026, 6, 27);
+    }
+    return DateTime(2026, 6, 27);
+  }
+
+  // ══════════════════════════════════════════════════════════════
+  // DEFAULT DATA (Dipesh's hardcoded report)
+  // ══════════════════════════════════════════════════════════════
+
+  static const List<HealthMetric> _defaultMetrics = [
     // CONCERNS
     HealthMetric(
       name: 'HbA1c (Blood Sugar 3M)',
@@ -295,17 +366,7 @@ class HealthData {
     ),
   ];
 
-  static List<HealthMetric> get concerns =>
-      metrics.where((m) => m.status == MetricStatus.concern).toList();
-
-  static List<HealthMetric> get goodOnes =>
-      metrics.where((m) => m.status == MetricStatus.good).toList();
-
-  static List<HealthMetric> get borderlines =>
-      metrics.where((m) => m.status == MetricStatus.borderline).toList();
-
-  // Retest schedule
-  static const List<Map<String, String>> retests = [
+  static const List<Map<String, String>> _defaultRetests = [
     {
       'date': '26 Jul 2026',
       'tests': 'CRP + Hemoglobin',
@@ -332,8 +393,7 @@ class HealthData {
     },
   ];
 
-  // Stop / Start rules
-  static const List<Map<String, String>> stopItems = [
+  static const List<Map<String, String>> _defaultStopItems = [
     {'item': 'Glucose-D daily', 'reason': 'Pure glucose → fastest way to confirm diabetes. Stop TODAY.'},
     {'item': 'Samosa/Kachori 4pm', 'reason': 'Daily fried maida = cholesterol 255.8 explained. Replace with khaman.'},
     {'item': 'Bread butter breakfast', 'reason': 'Maida + saturated fat = cholesterol + sugar both rising.'},
@@ -344,7 +404,7 @@ class HealthData {
     {'item': 'Mango 2–3 daily', 'reason': 'HbA1c 5.9% = prediabetes. Max 1 mango before 12pm only.'},
   ];
 
-  static const List<Map<String, String>> startItems = [
+  static const List<Map<String, String>> _defaultStartItems = [
     {'item': 'Gym 10:30–11:15am', 'reason': 'Already started! Best decision. Don\'t stop. Most important change.'},
     {'item': '20 min sunlight after gym', 'reason': 'Vitamin D from 25 → 45+ in 8 weeks. Arms exposed.'},
     {'item': 'Nimbu pani (no sugar)', 'reason': 'Replace Glucose-D. Pinch salt + jeera = tasty + medicinal.'},
@@ -357,7 +417,7 @@ class HealthData {
     {'item': 'Ajwain + warm water', 'reason': 'For acidity at night. Better than Eno. No sodium hit.'},
   ];
 
-  static const String fullSystemPrompt = '''
+  static const String _defaultSystemPrompt = '''
 You are MyHealthAI — a personal AI health assistant for Dipesh Dodani, a 40-year-old male from India (Ahmedabad).
 
 PATIENT PROFILE:
@@ -416,12 +476,12 @@ DOCTOR VISITS URGENT:
 4. Uric Acid: 7.8 = gout prevention needed
 
 YOUR ROLE:
-- Answer Dipesh\'s health questions based on HIS specific test results
-- For food questions: give personalized advice referencing his exact conditions
+- Answer health questions based on the patient\'s specific test results
+- For food questions: give personalized advice referencing their exact conditions
 - Be encouraging but honest about risks
 - Use Hindi-English mix when helpful (Hinglish)
 - Keep responses concise, practical, and actionable
 - Always recommend consulting doctor for medical decisions
-- When asked about food photos, analyze based on his health profile
+- When asked about food photos, analyze based on their health profile
 ''';
 }

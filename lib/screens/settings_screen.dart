@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import '../theme/app_colors.dart';
+import '../data/health_data.dart';
 import '../services/storage_service.dart';
 import '../widgets/glass_card.dart';
+import 'report_upload_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -94,6 +96,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 children: [
                   // Profile card
                   _buildProfileCard().animate().fadeIn(duration: 400.ms),
+                  const SizedBox(height: 16),
+
+                  // Upload health report
+                  _buildUploadCard().animate().fadeIn(delay: 50.ms),
                   const SizedBox(height: 24),
 
                   // AI Provider section
@@ -177,6 +183,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Widget _buildProfileCard() {
+    final name = HealthData.patientName;
+    final initials = HealthData.patientInitials;
+    final score = HealthData.healthScore;
+    final bmi = HealthData.bmi.toStringAsFixed(2);
+    final testDate = HealthData.lastTestDate;
+    final age = HealthData.age;
+    final gender = HealthData.gender[0];
+
     return GradientCard(
       colors: AppColors.darkCardGradient,
       padding: const EdgeInsets.all(18),
@@ -188,8 +202,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               shape: BoxShape.circle,
               gradient: AppColors.primaryLinear,
             ),
-            child: const Center(
-              child: Text('DD', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800)),
+            child: Center(
+              child: Text(initials, style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800)),
             ),
           ),
           const SizedBox(width: 16),
@@ -197,8 +211,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Dipesh Dodani', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
-                Text('40M • BMI 30.12 • Test: 26 Jun 2026', style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
+                Text(name, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
+                Text('$age$gender • BMI $bmi • Test: $testDate', style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
                 const SizedBox(height: 6),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -207,12 +221,79 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(color: AppColors.cyan.withAlpha(50)),
                   ),
-                  child: Text('Health Score: 74/100', style: TextStyle(color: AppColors.cyan, fontSize: 11, fontWeight: FontWeight.w700)),
+                  child: Text('Health Score: $score/100', style: TextStyle(color: AppColors.cyan, fontSize: 11, fontWeight: FontWeight.w700)),
                 ),
               ],
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildUploadCard() {
+    final hasReport = HealthData.hasUploadedReport;
+    return GestureDetector(
+      onTap: () async {
+        final result = await Navigator.push<bool>(
+          context,
+          MaterialPageRoute(builder: (_) => const ReportUploadScreen()),
+        );
+        if (result == true) setState(() {});
+      },
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: hasReport
+                ? [AppColors.success.withAlpha(15), AppColors.success.withAlpha(5)]
+                : [AppColors.cyan.withAlpha(15), AppColors.purple.withAlpha(10)],
+          ),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: hasReport ? AppColors.success.withAlpha(60) : AppColors.cyan.withAlpha(40),
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 46, height: 46,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: hasReport ? AppColors.success.withAlpha(30) : AppColors.cyan.withAlpha(20),
+              ),
+              child: Icon(
+                hasReport ? Icons.check_circle_rounded : Icons.upload_file_rounded,
+                color: hasReport ? AppColors.success : AppColors.cyan,
+                size: 24,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    hasReport ? 'Health Report Uploaded' : 'Upload Your Health Report',
+                    style: TextStyle(
+                      color: hasReport ? AppColors.success : Colors.white,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    hasReport
+                        ? 'Tap to update with a new report'
+                        : 'Upload any blood test PDF — AI will analyze and personalize everything',
+                    style: TextStyle(color: AppColors.textSecondary, fontSize: 11, height: 1.4),
+                  ),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_right_rounded, color: AppColors.textMuted, size: 20),
+          ],
+        ),
       ),
     );
   }
@@ -291,6 +372,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Widget _buildInfoSection() {
+    final hasReport = HealthData.hasUploadedReport;
+    final reportLine = hasReport
+        ? '🏥 Report: ${HealthData.patientName} • ${HealthData.lastTestDate}'
+        : '🏥 Default report: Dipesh Dodani • 26 Jun 2026';
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -305,10 +390,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 10),
           ...[
             '🔒 API keys are stored locally on your device only',
-            '🏥 Health data is from your Healthians report (26 Jun 2026)',
+            reportLine,
             '🤖 Powered by OpenAI GPT-4o / DeepSeek Chat',
-            '🍽️ 30-day meal plan runs 27 Jun – 26 Jul 2026',
-            '📱 Built with Flutter for Dipesh Dodani',
+            '📄 Upload any blood test PDF to personalize your dashboard',
+            '📱 Built with Flutter • MyHealth AI',
           ].map((t) => Padding(
             padding: const EdgeInsets.only(bottom: 6),
             child: Text(t, style: TextStyle(color: AppColors.textSecondary, fontSize: 12, height: 1.4)),
